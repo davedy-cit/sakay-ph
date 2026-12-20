@@ -1,0 +1,560 @@
+@startuml eer_development
+' ============================================================
+' Sakay.ph - EER Diagram (ADVANCED / DETAILED DESIGN)
+' One comprehensive view: every table, PK/FK, weak and
+' associative entities, supertype/subtype, unary relationship.
+' ============================================================
+skinparam backgroundColor #FFFFFF
+skinparam dpi 150
+skinparam defaultFontName Segoe UI
+skinparam linetype ortho
+skinparam ArrowColor #2D6DA3
+skinparam entity {
+  BackgroundColor #EEF5FB
+  BorderColor #1F4E79
+  FontColor #222222
+  FontSize 12
+  AttributeFontSize 10
+}
+skinparam NoteBackgroundColor #FFF7EC
+skinparam NoteBorderColor #E67E22
+hide circle
+
+title <b>Sakay.ph — EER Diagram (Advanced Design)</b>\n<size:12><color:#7A8AA0>Detailed view — full schema, foreign keys, weak / associative entities, specialization</color></size>
+
+' ==================== SUPER- AND SUBTYPES ====================
+entity "USER" as user {
+  * user_id : UUID <<PK>>
+  --
+  * full_name : VARCHAR(120)
+  * phone : VARCHAR(15) <<UQ>>
+  email : VARCHAR(120)
+  * password_hash : VARCHAR(255)
+  * registration_date : DATE
+  * user_role : VARCHAR(12)
+  * account_status : VARCHAR(12)
+  * last_login : DATETIME
+  * is_staff : BOOLEAN
+  * is_superuser : BOOLEAN
+  otp_code : VARCHAR(6)
+  otp_created_at : DATETIME
+  otp_attempts : SMALLINT
+  profile_image : VARCHAR(255)
+  date_of_birth : DATE
+  gender : VARCHAR(20)
+  fcm_token : VARCHAR(255)
+  device_id : VARCHAR(100)
+}
+
+entity "PASSENGER" as pax {
+  * passenger_id : UUID <<PK, FK>>
+  --
+  * home_address : VARCHAR(255)
+  * gcash_number : VARCHAR(15)
+  verified_at : DATETIME
+  rating_avg : DECIMAL(2,1) <<derived>>
+}
+
+entity "DRIVER" as drv {
+  * driver_id : UUID <<PK, FK>>
+  --
+  * license_number : VARCHAR(30) <<UQ>>
+  * accreditation_status : VARCHAR(12)
+  * is_online : BOOLEAN
+  rating : DECIMAL(2,1)
+  * total_trips : INT
+  current_latitude : DECIMAL(9,6)
+  current_longitude : DECIMAL(9,6)
+  location_updated_at : DATETIME
+  max_search_radius_km : DECIMAL(4,1)
+  accepts_pakyawan : BOOLEAN
+  preferred_modes : JSON
+  license_image : VARCHAR(255)
+  id_image : VARCHAR(255)
+  selfie_image : VARCHAR(255)
+  payout_method : VARCHAR(12)
+  payout_account : VARCHAR(50)
+  payout_name : VARCHAR(120)
+}
+
+' ==================== DRIVER SIDE ====================
+entity "VEHICLE" as veh {
+  * vehicle_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK, UQ>>
+  * mode_code : VARCHAR(12) <<FK>>
+  * plate_number : VARCHAR(12) <<UQ>>
+  * model : VARCHAR(60)
+  capacity : SMALLINT
+  route_info : VARCHAR(120)
+}
+
+entity "ACCREDITATION" as accr {
+  * accreditation_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK>>
+  * lgu_code : VARCHAR(12) <<FK>>
+  * badge_no : VARCHAR(20) <<UQ>>
+  * status : VARCHAR(12)
+  * expiry_date : DATE
+  * badge_visible : BOOLEAN
+}
+
+entity "LGU_UNIT" as lgu {
+  * lgu_code : VARCHAR(12) <<PK>>
+  --
+  * lgu_name : VARCHAR(80)
+  * province : VARCHAR(60)
+  * region : VARCHAR(40)
+  contact_no : VARCHAR(20)
+}
+
+' ==================== LOOKUP TABLES ====================
+entity "RIDE_MODE" as mode {
+  * mode_code : VARCHAR(12) <<PK>>
+  --
+  * mode_name : VARCHAR(30)
+  * base_fare : DECIMAL(8,2)
+  * per_km_rate : DECIMAL(8,2)
+  * seat_capacity : SMALLINT
+  * is_shared : BOOLEAN
+  * booking_fee : DECIMAL(8,2)
+}
+
+entity "PAYMENT_METHOD" as pm {
+  * method_code : VARCHAR(12) <<PK>>
+  --
+  * method_name : VARCHAR(30)
+  * is_digital : BOOLEAN
+  gateway_name : VARCHAR(30)
+  note : "Implemented as choices field\non Payment, not a separate table"
+}
+
+entity "SURGE_PERIOD" as surge {
+  * surge_id : UUID <<PK>>
+  --
+  lgu_code : VARCHAR(12) <<FK>>
+  * surge_label : VARCHAR(40)
+  * trigger_type : VARCHAR(12)
+  * multiplier : DECIMAL(4,2)
+  * starts_at : DATETIME
+  * ends_at : DATETIME
+  * is_active : BOOLEAN
+}
+
+' ==================== LOCATION ====================
+entity "LOCATION" as loc {
+  * location_id : UUID <<PK>>
+  --
+  * street : VARCHAR(120)
+  * barangay : VARCHAR(60)
+  * city : VARCHAR(60)
+  * province : VARCHAR(60)
+  landmark : VARCHAR(120)
+  * latitude : DECIMAL(9,6)
+  * longitude : DECIMAL(9,6)
+}
+
+' ==================== RIDE AND ITS LEGS ====================
+entity "RIDE" as ride {
+  * ride_id : UUID <<PK>>
+  --
+  * passenger_id : UUID <<FK>>
+  driver_id : UUID <<FK>>
+  vehicle_id : UUID <<FK>>
+  * mode_code : VARCHAR(12) <<FK>>
+  * pickup_location_id : UUID <<FK>>
+  * dropoff_location_id : UUID <<FK>>
+  * status : VARCHAR(16)
+  * is_trip_chain : BOOLEAN
+  leg_count : SMALLINT
+  fare_estimate : DECIMAL(10,2)
+  final_fare : DECIMAL(10,2) <<derived>>
+  * request_time : DATETIME
+  matched_at : DATETIME
+  started_at : DATETIME
+  ended_at : DATETIME
+  cancellation_reason : VARCHAR(20)
+  cancellation_fee : DECIMAL(10,2)
+  refund_amount : DECIMAL(10,2)
+  cancelled_by : UUID <<FK>>
+  cancelled_at : DATETIME
+  passenger_notes : TEXT
+  driver_notes : TEXT
+}
+
+entity "RIDE_LEG" as leg <<weak>> {
+  * ride_id : UUID <<PK, FK>>
+  * leg_no : SMALLINT <<PK>>
+  --
+  * mode_code : VARCHAR(12) <<FK>>
+  driver_id : UUID <<FK>>
+  * origin_location_id : UUID <<FK>>
+  * dest_location_id : UUID <<FK>>
+  * fare : DECIMAL(10,2)
+  distance_km : DECIMAL(6,2)
+  eta_minutes : SMALLINT
+  surge_id : UUID <<FK>>
+  * status : VARCHAR(16)
+}
+
+' ==================== PAKYAWAN (SHARE-RIDE) ====================
+entity "PAKYAWAN_GROUP" as grp {
+  * group_id : UUID <<PK>>
+  --
+  * ride_id : UUID <<FK, UQ>>
+  * owner : UUID <<FK>>
+  * direction : VARCHAR(500)
+  * max_seats : SMALLINT
+  * matched_seats : SMALLINT
+  * group_status : VARCHAR(12)
+  is_seeded : BOOLEAN
+}
+
+entity "FARE_SHARE" as share {
+  * payment_id : UUID <<PK, FK>>
+  * passenger_id : UUID <<PK, FK>>
+  --
+  * group_id : UUID <<FK>>
+  * passenger_count : SMALLINT
+  * share_amount : DECIMAL(10,2)
+  * is_paid : BOOLEAN
+  accepted : BOOLEAN
+  paid_at : DATETIME
+}
+
+entity "START_VOTE" as vote {
+  * vote_id : UUID <<PK>>
+  --
+  * group_id : UUID <<FK>>
+  * status : VARCHAR(16)
+  * timer_seconds : INT
+  * extensions_used : SMALLINT
+  * max_extensions : SMALLINT
+  * expires_at : DATETIME
+}
+
+entity "VOTE" as v <<assoc>> {
+  * vote_id : UUID <<PK, FK>>
+  * passenger_id : UUID <<PK, FK>>
+  --
+  * choice : VARCHAR(8)
+}
+
+' ==================== MONEY ====================
+entity "WALLET" as wallet {
+  * wallet_id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK, UQ>>
+  * balance : DECIMAL(12,2)
+  * currency : CHAR(3)
+  * is_active : BOOLEAN
+  last_transaction_at : DATETIME
+}
+
+entity "PAYMENT" as pay {
+  * payment_id : UUID <<PK>>
+  --
+  * ride_id : UUID <<FK, UQ>>
+  * user_id : UUID <<FK>>
+  * payment_type : VARCHAR(20)
+  * payment_method : VARCHAR(12) <<FK>>
+  * wallet_id : UUID <<FK>>
+  * amount : DECIMAL(12,2)
+  * currency : CHAR(3)
+  * status : VARCHAR(16)
+  * external_reference : VARCHAR(100)
+  * gateway_response : JSON
+  * processed_at : DATETIME
+  * paid_at : DATETIME
+}
+
+entity "RECEIPT" as rcpt {
+  * receipt_no : VARCHAR(20) <<PK>>
+  --
+  * payment_id : UUID <<FK, UQ>>
+  * total_amount : DECIMAL(10,2)
+  * issued_at : DATETIME
+  receipt_url : VARCHAR(255)
+}
+
+entity "DRIVER_PAYOUT" as payout {
+  * payout_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK>>
+  * method_code : VARCHAR(12) <<FK>>
+  * amount : DECIMAL(10,2)
+  gateway_ref : VARCHAR(40)
+  * status : VARCHAR(12)
+  * requested_at : DATETIME
+  paid_at : DATETIME
+}
+
+' ==================== DRIVER EARNINGS AND PASSENGER SPENDING ====================
+entity "DRIVER_EARNINGS" as earning {
+  * earning_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK>>
+  * date : DATE
+  * gross_earnings : DECIMAL(12,2)
+  * platform_fee : DECIMAL(12,2)
+  * net_earnings : DECIMAL(12,2)
+  * total_trips : INT
+  * total_distance_km : DECIMAL(8,2)
+  * online_hours : DECIMAL(5,2)
+  * surge_earnings : DECIMAL(12,2)
+  * tips : DECIMAL(12,2)
+}
+
+entity "PASSENGER_SPENDING" as spending {
+  * spending_id : UUID <<PK>>
+  --
+  * passenger_id : UUID <<FK>>
+  * date : DATE
+  * total_spent : DECIMAL(12,2)
+  * total_trips : INT
+  * total_distance_km : DECIMAL(8,2)
+  * wallet_topups : DECIMAL(12,2)
+  * cash_payments : DECIMAL(12,2)
+}
+
+' ==================== SAFETY ====================
+entity "SOS_ALERT" as sos {
+  * alert_id : UUID <<PK>>
+  --
+  * ride_id : UUID <<FK, UQ>>
+  * raised_by : UUID <<FK>>
+  * alert_type : VARCHAR(20)
+  * alert_lat : DECIMAL(9,6)
+  * alert_long : DECIMAL(9,6)
+  * status : VARCHAR(12)
+  * triggered_at : DATETIME
+  resolved_at : DATETIME
+}
+
+entity "TRUSTED_CONTACT" as tc {
+  * contact_id : UUID <<PK>>
+  --
+  * passenger_id : UUID <<FK>>
+  * contact_name : VARCHAR(120)
+  * contact_mobile : VARCHAR(15)
+  relationship : VARCHAR(30)
+}
+
+' ==================== WEATHER AND SURGE ====================
+entity "WEATHER_ALERT" as alert {
+  * alert_id : VARCHAR(100) <<PK, UQ>>
+  --
+  * alert_type : VARCHAR(20)
+  * severity : VARCHAR(10)
+  * title : VARCHAR(200)
+  description : TEXT
+  area_geojson : JSON
+  * issued_at : DATETIME
+  expires_at : DATETIME
+  * is_active : BOOLEAN
+  * source : VARCHAR(50)
+}
+
+entity "AUTO_SURGE_TRIGGER" as trigger {
+  * trigger_id : UUID <<PK>>
+  --
+  * name : VARCHAR(100)
+  * alert_type : VARCHAR(20)
+  * min_severity : VARCHAR(10)
+  * surge_multiplier : DECIMAL(3,1)
+  * duration_hours : INT
+  area_geojson : JSON
+  * is_active : BOOLEAN
+  * created_by : UUID <<FK>>
+}
+
+entity "SURGE_NOTIFICATION" as notif {
+  * notif_id : UUID <<PK>>
+  --
+  * surge_id : UUID <<FK>>
+  * notification_type : VARCHAR(20)
+  * recipient_type : VARCHAR(10)
+  * title : VARCHAR(200)
+  * message : TEXT
+  * sent_at : DATETIME
+  * read_count : INT
+}
+
+' ==================== LGU AND DRIVER ONBOARDING ====================
+entity "LGU_OFFICER_PROFILE" as officer {
+  * officer_id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK, UQ>>
+  * lgu_unit_id : UUID <<FK>>
+  position : VARCHAR(100)
+  * is_active : BOOLEAN
+}
+
+entity "DRIVER_DOCUMENT" as doc {
+  * document_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK>>
+  * document_type : VARCHAR(20)
+  * file_name : VARCHAR(255)
+  * file_size : INT
+  * mime_type : VARCHAR(100)
+  * status : VARCHAR(12)
+  expiry_date : DATE
+  * reviewed_by : UUID <<FK>>
+  * reviewed_at : DATETIME
+  notes : TEXT
+  resubmission_count : INT
+}
+
+entity "VEHICLE_INSPECTION" as insp {
+  * inspection_id : UUID <<PK>>
+  --
+  * vehicle_id : UUID <<FK>>
+  * inspection_date : DATE
+  * next_inspection_due : DATE
+  * inspection_center : VARCHAR(120)
+  * inspector_name : VARCHAR(120)
+  * result : VARCHAR(12)
+  certificate_image : VARCHAR(255)
+  notes : TEXT
+}
+
+entity "FRANCHISE" as fran {
+  * franchise_id : UUID <<PK>>
+  --
+  * vehicle_id : UUID <<FK>>
+  * lgu_unit_id : UUID <<FK>>
+  * franchise_number : VARCHAR(50) <<UQ>>
+  * issued_at : DATE
+  * expires_at : DATE
+  * status : VARCHAR(12)
+  route_covered : TEXT
+  franchise_image : VARCHAR(255)
+  notes : TEXT
+}
+
+entity "DRIVER_TRAINING" as train {
+  * training_id : UUID <<PK>>
+  --
+  * driver_id : UUID <<FK>>
+  * training_type : VARCHAR(20)
+  * provider : VARCHAR(120)
+  * certificate_number : VARCHAR(50) <<UQ>>
+  * issued_at : DATE
+  expires_at : DATE
+  certificate_image : VARCHAR(255)
+  * is_verified : BOOLEAN
+  * verified_by : UUID <<FK>>
+  * verified_at : DATETIME
+  notes : TEXT
+}
+
+' ==================== SPECIALIZATION ====================
+user <|-- pax
+user <|-- drv
+
+' ==================== RELATIONSHIPS ====================
+user    ||--o| wallet   : "owns"
+pax     ||--o{ ride     : "books"
+drv     |o--o{ ride     : "drives"
+veh     |o--o{ ride     : "assigned to"
+mode    ||--o{ ride     : "requested as"
+ride    }o--|| loc      : "pickup"
+ride    }o--|| loc      : "drop-off"
+
+drv     ||--o| veh      : "operates"
+drv     ||--o{ accr     : "holds"
+lgu     ||--o{ accr     : "issues"
+mode    ||--o{ veh      : "classified as"
+lgu     |o--o{ surge    : "declares"
+
+ride    ||--|{ leg      : "consists of"
+mode    ||--o{ leg      : "runs as"
+drv     |o--o{ leg      : "runs"
+surge   |o--o{ leg      : "applied to"
+leg     }o--|| loc      : "from"
+leg     }o--|| loc      : "to"
+
+ride    ||--o| grp      : "may form"
+grp     ||--o{ share    : "splits across"
+pay     ||--o{ share    : "split into"
+pax     ||--o{ share    : "owes"
+grp     ||--o{ vote     : "has start votes"
+vote    ||--o{ v        : "receives votes"
+user    ||--o{ v        : "casts"
+
+pay     }o--o| wallet   : "charged to"
+pay     ||--o| rcpt     : "issues"
+
+drv     ||--o{ payout   : "is paid by"
+pm      ||--o{ payout   : "paid out via"
+
+ride    ||--o| sos      : "may raise"
+sos     ||--o{ sosn     : "notifies"
+tc      ||--o{ sosn     : "receives"
+pax     ||--o{ tc       : "registers"
+
+ride    ||--o| pay      : "settled by"
+pax     ||--o{ pay      : "pays"
+pm      ||--o{ pay      : "paid via"
+
+user    ||--o{ sos      : "raises"
+ride    ||--o{ rating   : "receives"
+user    ||--o{ rating   : "writes"
+user    ||--o{ rating   : "is rated in"
+
+drv     ||--o{ earning  : "has earnings"
+pax     ||--o{ spending : "has spending"
+
+lgu     |o--o{ alert    : "declares"
+user    ||--o{ trigger   : "creates"
+surge   ||--o{ notif    : "sends"
+
+user    ||--o{ officer   : "is"
+lgu     ||--o{ officer   : "has officers"
+user    ||--o{ doc       : "submits"
+veh     ||--o{ insp      : "has inspections"
+veh     ||--o{ fran       : "holds franchises"
+lgu     ||--o{ fran       : "issues franchises"
+user    ||--o{ train      : "completes"
+
+note right of user
+  <b>Supertype / subtype.</b> USER is the supertype;
+  PASSENGER and DRIVER are its subtypes — <b>disjoint</b>
+  and <b>total</b> (every user is exactly one of them,
+  discriminated by user_role). Subtype PK = FK to USER.
+end note
+
+note bottom of leg
+  <b>Weak entity.</b> RIDE_LEG has no identifier of its
+  own: PK = (ride_id, leg_no), existence-dependent on
+  RIDE through the identifying relationship — the
+  Isang Biyahe multi-leg chain.
+end note
+
+note bottom of share
+  <b>Associative entity.</b> FARE_SHARE resolves the
+  M:N relationship between PAYMENT and PASSENGER within
+  a Pakyawan group. The accepted flag tracks whether
+  the passenger accepted the current start vote.
+end note
+
+note bottom of vote
+  <b>Start vote mechanism.</b> START_VOTE is a timer-based
+  confirmation opened by the driver; each member casts a
+  VOTE (accept/decline). Vote statuses: OPEN, EXTENDED,
+  COMPLETED, FORCE_STARTED, EXPIRED.
+end note
+
+legend bottom
+  <b>EER constructs in this schema</b>
+  <b>Associative entities</b> resolve M:N — FARE_SHARE (PAYMENT x PASSENGER) · VOTE (START_VOTE x USER)
+  <b>Unary / recursive</b> — RATING relates to USER twice (rater, ratee)
+  <b>Derived</b> — RIDE.final_fare · PASSENGER.rating_avg        <b>Multivalued</b> — DRIVER.preferred_modes
+  <b>Composite</b> — address -> street / barangay / city / province
+  <b>Bagyo Mode</b> — SURGE_PERIOD declares the weather / demand multiplier; RIDE_LEG.surge_id records the one actually applied to a leg
+  ----
+  <b>Cardinality</b> — || mandatory one · }| mandatory many · }o optional many · |o optional one      <b>PK</b> primary key · <b>FK</b> foreign key · <b>UQ</b> unique
+end legend
+@enduml
